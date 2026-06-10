@@ -8,6 +8,11 @@ on:
 permissions:
   id-token: write
   contents: read
+  security-events: write
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   AZURE_RESOURCE_GROUP: rg-contoso-web-prod
@@ -15,13 +20,49 @@ env:
   NODE_VERSION: '20'
 
 jobs:
-  build-and-deploy:
+  compliance-and-iac-validation:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup Azure CLI for Bicep lint
+        uses: azure/CLI@v2
+        with:
+          inlineScript: |
+            az bicep install
+            az bicep build --file infra/main.bicep
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Checkov
+        run: pip install checkov
+
+      - name: Scan IaC with Checkov
+        run: checkov -d infra --framework bicep --quiet --compact
+
+  build-and-deploy:
+    needs: compliance-and-iac-validation
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Detect app source
+        id: app
+        run: |
+          if [ -d "app" ] && [ -f "app/package.json" ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Setup Node.js
+        if: steps.app.outputs.exists == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -29,10 +70,12 @@ jobs:
           cache-dependency-path: app/package-lock.json
 
       - name: Install dependencies
+        if: steps.app.outputs.exists == 'true'
         working-directory: app
         run: npm ci
 
       - name: Build Next.js app
+        if: steps.app.outputs.exists == 'true'
         working-directory: app
         run: npm run build
         env:
@@ -50,7 +93,15 @@ jobs:
           az group create \
             --name ${{ env.AZURE_RESOURCE_GROUP }} \
             --location ${{ env.AZURE_LOCATION }} \
-            --tags Environment=prod Project=contoso-web ManagedBy=github-actions
+            --tags Environment=prod Project=contoso-web ManagedBy=github-actions ComplianceBaseline=IRAP-aligned
+
+      - name: What-if Infrastructure Changes
+        run: |
+          az deployment group what-if \
+            --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+            --template-file infra/main.bicep \
+            --parameters environment=prod \
+            --no-pretty-print
 
       - name: Deploy Infrastructure (Bicep)
         id: infra
@@ -65,10 +116,15 @@ jobs:
           echo "webapp_url=$(echo $RESULT | jq -r '.webAppUrl.value')" >> $GITHUB_OUTPUT
 
       - name: Deploy App to Azure (Zip Deploy)
+        if: steps.app.outputs.exists == 'true'
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ steps.infra.outputs.webapp_name }}
           package: app/
+
+      - name: Note app deployment skipped
+        if: steps.app.outputs.exists != 'true'
+        run: echo "No app/ source detected; infrastructure-only deployment completed."
 
       - name: Health Check
         run: |

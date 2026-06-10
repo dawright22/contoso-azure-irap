@@ -1,6 +1,6 @@
 # Contoso Web on Azure
 
-Deploy the **Contoso Outdoors** website to Azure App Service using **Bicep** (infrastructure) and **GitHub Actions** (CI/CD).
+Deploy the **Contoso Outdoors** website to Azure App Service using **Bicep** (infrastructure) and **GitHub Actions** (CI/CD), with an IRAP-aligned compliance baseline.
 
 Migrated from AWS (EC2 + ALB) to Azure App Service for **~55% cost reduction**.
 
@@ -14,9 +14,11 @@ Migrated from AWS (EC2 + ALB) to Azure App Service for **~55% cost reduction**.
 │  • Next.js Application (SSR)                         │
 │  • Managed Identity (system-assigned)                │
 │  • Health checks enabled                             │
-│  • HTTPS-only, TLS 1.2, FTP disabled                 │
+│  • HTTPS-only, TLS 1.2, FTPS disabled                │
+│  • Key Vault + managed identity                      │
 ├──────────────────────────────────────────────────────┤
-│  Application Insights + Log Analytics (monitoring)   │
+│  Application Insights + Log Analytics (90-day logs)  │
+│  Diagnostic settings for audit evidence              │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -38,7 +40,10 @@ Migrated from AWS (EC2 + ALB) to Azure App Service for **~55% cost reduction**.
 - ✅ **Application monitoring** with App Insights (was none)
 - ✅ **Health checks** built-in (was manual SSH + PM2)
 - ✅ **Managed Identity** for Azure access (no stored credentials)
-- ✅ **Security hardened** — HTTPS-only, TLS 1.2, FTP disabled
+- ✅ **Security hardened** — HTTPS-only, TLS 1.2, FTPS disabled
+- ✅ **Key Vault baseline** for secret lifecycle
+- ✅ **Policy and evidence templates** for assessor readiness
+- ✅ **IaC compliance checks** in CI/CD (Bicep validation + Checkov)
 
 ## Prerequisites
 
@@ -89,6 +94,15 @@ git push origin main
 # GitHub Actions will automatically build and deploy
 ```
 
+### 3a. Assign policy baseline (recommended)
+
+```powershell
+.\scripts\assign-policy.ps1 `
+  -SubscriptionId <SUBSCRIPTION_ID> `
+  -ResourceGroupName rg-contoso-web-prod `
+  -EnforcementMode DoNotEnforce
+```
+
 ### 4. Access Your App
 
 Check the GitHub Actions run output for the URL, or:
@@ -128,10 +142,13 @@ az webapp deploy \
 ```
 .
 ├── infra/
-│   └── main.bicep               # Azure infrastructure (App Service, App Insights)
+│   └── main.bicep               # Azure infrastructure (App Service, Key Vault, diagnostics)
 ├── .github/
 │   └── workflows/
-│       └── deploy.yml            # CI/CD: build → deploy to Azure
+│       └── deploy.yml            # CI/CD: compliance checks + deploy to Azure
+├── policy/                       # Azure Policy initiative baseline
+├── scripts/                      # Policy assignment + evidence export
+├── docs/compliance/              # Control matrix and runbook templates
 ├── app/                          # Next.js application source
 ├── DEPLOYMENT_GUIDE.md           # Detailed deployment guide
 ├── CHAT_DISABLING_OPTIONS.md     # Chat configuration options
@@ -152,6 +169,12 @@ The website displays fully functional except for chat features. To enable chat:
 ```bash
 az group delete -n rg-contoso-web-prod --yes
 ```
+
+## Compliance Notes
+
+- This repo provides an **IRAP-aligned technical baseline** and assessor-preparation artifacts.
+- It does **not** represent formal IRAP certification by itself.
+- Use `scripts/export-compliance-evidence.ps1` to produce monthly evidence packs.
 
 ## Support
 

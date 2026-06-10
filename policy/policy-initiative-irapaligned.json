@@ -1,0 +1,46 @@
+{
+  "properties": {
+    "displayName": "Contoso IRAP-aligned baseline initiative",
+    "policyType": "Custom",
+    "description": "Baseline controls for App Service workloads aligned to IRAP-style expectations.",
+    "metadata": {
+      "category": "Security"
+    },
+    "parameters": {
+      "requiredTagName": {
+        "type": "String",
+        "defaultValue": "ComplianceBaseline",
+        "metadata": {
+          "displayName": "Required tag name"
+        }
+      }
+    },
+    "policyDefinitions": [
+      {
+        "policyDefinitionReferenceId": "require-https-webapps",
+        "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/bdc59948-5574-49b9-bb91-76b7b4a9d5c6"
+      },
+      {
+        "policyDefinitionReferenceId": "minimum-tls-webapps",
+        "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/f0e6e85f-0f16-4f12-b0a1-4b6e5f3d3d53"
+      },
+      {
+        "policyDefinitionReferenceId": "require-diagnostics-webapps",
+        "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/4f11dd9d-4de3-4b8e-bb94-3adf8b7f8d1e"
+      },
+      {
+        "policyDefinitionReferenceId": "storage-public-access-disabled",
+        "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/92a89a79-6c52-4a7e-a03f-61306fc49312"
+      },
+      {
+        "policyDefinitionReferenceId": "require-tag",
+        "policyDefinitionId": "/providers/Microsoft.Authorization/policyDefinitions/1e30110a-5ceb-460c-a204-c1c3969c6d62",
+        "parameters": {
+          "tagName": {
+            "value": "[parameters('requiredTagName')]"
+          }
+        }
+      }
+    ]
+  }
+}

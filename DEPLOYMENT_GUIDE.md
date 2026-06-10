@@ -8,6 +8,8 @@
 | `app-contoso-web-prod-*` | Web App (Node 20) | Hosts the Next.js application |
 | `appi-contoso-web-prod` | Application Insights | Request tracing, error tracking |
 | `log-contoso-web-prod` | Log Analytics Workspace | Centralized log storage |
+| `kv-*` | Key Vault | Secret storage baseline with RBAC authorization |
+| `st*` | Storage Account | Secure storage baseline for compliance use cases |
 
 ## Deployment Methods
 
@@ -95,8 +97,35 @@ az webapp config ssl create -g rg-contoso-web-prod \
 | TLS Version | ✅ 1.2 minimum |
 | FTP | ✅ Disabled |
 | Managed Identity | ✅ System-assigned |
+| Key Vault RBAC | ✅ Enabled |
+| Purge Protection | ✅ Enabled |
+| Diagnostics to Log Analytics | ✅ Enabled |
 | SSH (port 22) | ✅ Not exposed |
 | Credentials in code | ✅ None |
+
+## Compliance Operations
+
+### Assign Policy Baseline
+
+```powershell
+.\scripts\assign-policy.ps1 `
+  -SubscriptionId <SUBSCRIPTION_ID> `
+  -ResourceGroupName rg-contoso-web-prod `
+  -EnforcementMode DoNotEnforce
+```
+
+Start in audit mode, fix findings, then switch enforcement mode to `Default`.
+
+### Export Evidence Pack
+
+```powershell
+.\scripts\export-compliance-evidence.ps1 `
+  -SubscriptionId <SUBSCRIPTION_ID> `
+  -ResourceGroupName rg-contoso-web-prod `
+  -OutputFolder .\evidence-output
+```
+
+Use outputs with `docs/compliance` templates during assessor preparation.
 
 ## Troubleshooting
 
